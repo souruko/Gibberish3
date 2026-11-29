@@ -335,6 +335,12 @@ function Options2.Library.Window:_FillEffects()
     self:_RefreshTabs()
 end
 
+-- only the effects recorded since the last fill, see SegmentItem:SyncAppended
+function Options2.Library.Window:_AppendEffects()
+    self.effect_seg:SyncAppended(Options.Collection.Effects)
+    self:_RefreshTabs()
+end
+
 function Options2.Library.Window:_FillChat()
     self.chat_seg:SetList(Options.Collection.Chat, self.filterText)
     self:_RefreshTabs()
@@ -456,7 +462,7 @@ function Options2.Library.Window:_ToggleRecording()
             for i = 1, effects:GetCount() do
                 Trigger.AddToEffectCollection(effects:Get(i), "Self")
             end
-            self:_FillEffects()
+            self:_AppendEffects()
         end
     elseif self._openSeg == self.chat_seg then
         Options.CollectChat = not Options.CollectChat
