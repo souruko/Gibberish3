@@ -291,7 +291,7 @@ Trigger[Trigger.Types.Skill].SkillUsed = function (skill)
 
                 if triggerData.token == name then
 
-                    Window.FolderAction( folderIndex, folderData, triggerData )
+                    Windows.FolderAction( folderIndex, folderData, triggerData )
                             
                 end
 
