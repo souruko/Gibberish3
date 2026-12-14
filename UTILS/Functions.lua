@@ -168,10 +168,44 @@ function GetImageSize( image )
         return 32, 32
     end
 
-	size_item:SetBackground(image)
+	if SafeSetBackground( size_item, image ) == false then
+		return 32, 32
+	end
 	size_item:SetStretchMode(2)
 
 	return size_item:GetSize()
+
+end
+---------------------------------------------------------------------------------------------------
+
+---------------------------------------------------------------------------------------------------
+-- put a picture on a control without letting a bad one take the plugin down
+--
+-- SetBackground raises an error when the client cannot load the picture: an
+-- external file that is missing, misspelled or in a format LOTRO does not read
+-- (only .tga and .jpg). Unprotected, that error aborts whatever built the
+-- timer, and the plugin stops working. Here the control falls back to the
+-- blank icon instead, and each bad path is reported once in the chat.
+--
+-- Returns true when the picture was set, false when the fallback was used.
+---------------------------------------------------------------------------------------------------
+local reportedBadImages = {}
+function SafeSetBackground( control, image )
+
+	if pcall( control.SetBackground, control, image ) then
+		return true
+	end
+
+	local blank = IconID ~= nil and IconID.Blank or nil
+	pcall( control.SetBackground, control, blank )
+
+	local key = tostring( image )
+	if reportedBadImages[ key ] == nil then
+		reportedBadImages[ key ] = true
+		Turbine.Shell.WriteLine( "Gibberish3: image could not be loaded: " .. key )
+	end
+
+	return false
 
 end
 ---------------------------------------------------------------------------------------------------
@@ -194,7 +228,7 @@ end
 ---------------------------------------------------------------------------------------------------
 function SetStretchedImage( control, image )
 
-	control:SetBackground( image )
+	SafeSetBackground( control, image )
 	control:SetStretchMode( 2 )
 	control:SetStretchMode( 1 )
 
@@ -238,8 +272,17 @@ end
 ---------------------------------------------------------------------------------------------------
 function ResolveTimerIcon( icon, useExternalImage )
 
-    if useExternalImage == true and type( icon ) == "string" and icon ~= "" then
-        return "Gibberish3/IMAGES/" .. icon
+    if useExternalImage == true and type( icon ) == "string" then
+        -- forgive the usual typing slips: spaces around the name, Windows
+        -- backslashes, a leading slash
+        icon = string.gsub( icon, "^%s+", "" )
+        icon = string.gsub( icon, "%s+$", "" )
+        icon = string.gsub( icon, "\\", "/" )
+        icon = string.gsub( icon, "^/+", "" )
+        if icon ~= "" then
+            return "Gibberish3/IMAGES/" .. icon
+        end
+        return nil
     end
 
     return icon
