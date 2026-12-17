@@ -325,8 +325,9 @@ RowParts.ICON_NATIVE = 32
 function RowParts.SetNativeIcon(control, image)
     control:SetSize(RowParts.ICON_NATIVE, RowParts.ICON_NATIVE)
     if image == nil then return false end
-    control:SetBackground(image)
-    return true
+    -- the options preview shows whatever is typed, so a half-typed or wrong
+    -- external path must not raise
+    return UTILS.SafeSetBackground(control, image)
 end
 
 -- ── trigger presentation, shared by every row that shows one ────────────────
