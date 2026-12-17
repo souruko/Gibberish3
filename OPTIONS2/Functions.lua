@@ -106,13 +106,47 @@ function Options2.TimerEnabledChanged()
     end
 end
 
+-- While recording, a fight can add several effects per second, and refreshing
+-- the lists for each one made the game stutter. A change only marks the effect
+-- lists stale. They are refreshed at the next frame, and then at most every
+-- EFFECT_FLUSH_INTERVAL seconds, so everything recorded in the meantime is
+-- added in one go. A hidden panel is not refreshed at all until it is shown
+-- again.
+local EFFECT_FLUSH_INTERVAL = 0.25
+
+local _effectsStale = false
+local _effectFlushAt = 0
+
+local _effectFlusher = Turbine.UI.Control()
+
 function Options2.EffectCollectionChanged()
+    _effectsStale = true
+    _effectFlusher:SetWantsUpdates(true)
+end
+
+function Options2.FlushEffectCollection()
+    if not _effectsStale then return end
+
     local obj = Options2.Window.Object
+
+    -- stays stale; ToggleWindow flushes when the panel is shown again. A panel
+    -- built later fills its lists in full anyway.
+    if obj ~= nil and not obj:IsVisible() then return end
+
+    _effectsStale  = false
+    _effectFlushAt = Turbine.Engine.GetGameTime() + EFFECT_FLUSH_INTERVAL
+
     if obj ~= nil and obj.library ~= nil then
-        obj.library:_FillEffects()
+        obj.library:_AppendEffects()
         obj.library:_ApplyLayout()
     end
     Options2.Simple.CollectionChanged()
+end
+
+_effectFlusher.Update = function(sender)
+    if Turbine.Engine.GetGameTime() < _effectFlushAt then return end
+    sender:SetWantsUpdates(false)
+    Options2.FlushEffectCollection()
 end
 
 function Options2.ChatCollectionChanged()
@@ -278,7 +312,11 @@ function Options2.ToggleWindow()
     obj:SetVisible(now_visible)
     -- Activate only raises a window that is already visible, so activate after
     -- showing; otherwise the settings window can end up covering this one.
-    if now_visible then obj:Activate() end
+    if now_visible then
+        obj:Activate()
+        -- effects recorded while the panel was hidden
+        Options2.FlushEffectCollection()
+    end
     Data.options.window.open2 = now_visible
 end
 
